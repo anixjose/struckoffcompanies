@@ -216,6 +216,11 @@ tr.r-review td:first-child{box-shadow:inset 3px 0 0 var(--review)}
 .gate-card{max-width:30rem;width:100%;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--brass);border-radius:10px;box-shadow:var(--shadow);padding:26px;display:flex;flex-direction:column;gap:12px}
 .gate-card h2{font-family:var(--f-display);font-size:24px;margin:0;color:var(--accent)}
 .gate-card p{margin:0;color:var(--muted)}
+.gate-card label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;width:100%}
+.gate-card input{font:inherit;font-weight:400;font-size:15px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--fg)}
+.gate-card input:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.gate-card .err{color:var(--struck);font-size:13px;width:100%}
+.gate-card .err:empty{display:none}
 .count{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--brass);color:var(--brass-ink);font-size:11px;font-weight:700;text-align:center}
 .req td .row{flex-wrap:nowrap}
 .btn.sm{padding:5px 10px;font-size:12.5px}
@@ -1095,9 +1100,33 @@ async function requireApproved(){
   if(error){ gate("Couldn't check your access", "Please try again in a minute. ("+(error.message||error)+")", [gateBtn("Try again", ()=>location.reload(), true), gateBtn("Sign out", signOut)]); return false; }
   if(me.status === "rejected" || me.status === "suspended"){ gate("Access suspended", `Access for ${me.email} has been suspended. Contact the site owner if you think this is a mistake.`, [gateBtn("Sign out", signOut, true)]); return false; }
   if(me.status !== "approved"){ gate("Your access request is pending", `Thanks${me.full_name?", "+me.full_name:""}. We have your request for ${me.email}. You'll be able to use the checker as soon as it's approved; this page opens it once you sign in again.`, [gateBtn("Check again", ()=>location.reload(), true), gateBtn("Sign out", signOut)]); return false; }
+  if(!String(me.company||"").trim() && !(await askDetails(name))) return false;   // firm is required (older and Google sign-ups lack it)
   $("gate").hidden = true;
   if(me.is_admin){ $("tabAdmin").hidden = false; refreshReqCount(); }
   return true;
+}
+/* One-time form for users without a firm or company on their profile. Resolves true once saved. */
+function askDetails(name){
+  return new Promise(resolve=>{
+    const field = (label, value, ac) => { const l=document.createElement("label"); l.textContent=label; const i=document.createElement("input");
+      i.value=value||""; i.autocomplete=ac; i.required=true; l.append(i); return [l,i]; };
+    const [lc, ic] = field("Firm or company *", "", "organization");
+    const [ln, inName] = field("Full name *", name, "name");
+    const msg = document.createElement("p"); msg.className = "err"; msg.setAttribute("role","alert");
+    const save = gateBtn("Continue", async ()=>{
+      const company = ic.value.trim(), full_name = inName.value.trim();
+      if(!full_name || !company){ msg.textContent = "Please enter your name and your firm or company."; (full_name ? ic : inName).focus(); return; }
+      save.disabled = true; save.textContent = "Saving…";
+      const {error} = await sb.from("profiles").update({company, full_name}).eq("id", me.id);
+      if(error){ save.disabled = false; save.textContent = "Continue"; msg.textContent = "Couldn't save: "+error.message; return; }
+      me.company = company; me.full_name = full_name; $("userEmail").textContent = full_name; resolve(true);
+    }, true);
+    gate("One more detail", "Please tell us which firm or company you work for. We ask everyone once, so we know who is using the portal.",
+         [name ? lc : ln, ...(name ? [] : [lc]), msg, save, gateBtn("Sign out", signOut)]);
+    $("gateActions").style.flexWrap = "wrap";
+    ic.addEventListener("keydown", e=>{ if(e.key==="Enter") save.click(); });
+    (name ? ic : inName).focus();
+  });
 }
 
 /* ---------- Visits ---------- */

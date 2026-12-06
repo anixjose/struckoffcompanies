@@ -182,11 +182,11 @@ label.f input:focus{border-color:var(--accent)}
 
         <form id="fUp" novalidate hidden>
           <div class="two">
-            <label class="f">Full name<input id="upName" autocomplete="name" required></label>
-            <label class="f">Firm or company<input id="upCompany" autocomplete="organization"></label>
+            <label class="f">Full name *<input id="upName" autocomplete="name" required></label>
+            <label class="f">Firm or company *<input id="upCompany" autocomplete="organization" required></label>
           </div>
-          <label class="f">Work email<input id="upEmail" type="email" autocomplete="email" required></label>
-          <label class="f">Password<input id="upPass" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label class="f">Work email *<input id="upEmail" type="email" autocomplete="email" required></label>
+          <label class="f">Password *<input id="upPass" type="password" autocomplete="new-password" minlength="8" required></label>
           <button class="btn primary" type="submit" id="upBtn">Create account</button>
           <p class="fine">We'll email you a link to confirm your address. Once confirmed, you can sign in and use the portal straight away.</p>
         </form>
@@ -259,7 +259,7 @@ $("fIn").addEventListener("submit", async e=>{
 $("fUp").addEventListener("submit", async e=>{
   e.preventDefault(); say("");
   const full_name=$("upName").value.trim(), company=$("upCompany").value.trim(), email=$("upEmail").value.trim(), password=$("upPass").value;
-  if(!full_name || !email) return say("Enter your name and email.");
+  if(!full_name || !company || !email) return say("Enter your name, your firm or company, and your email.");
   if(password.length < 8) return say("Choose a password of at least 8 characters.");
   busy($("upBtn"), true, "Sending request…");
   const {data, error} = await sb.auth.signUp({email, password, options:{data:{full_name, company}, emailRedirectTo: location.origin + "/app/"}});
